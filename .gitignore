@@ -37,3 +37,11 @@ build/
 
 ### Mac OS ###
 .DS_Store
+# Local database credentials
+src/main/resources/config.properties
+
+# Deployment runtime environment
+deployment.env
+.env
+.env.*
+!.env.example

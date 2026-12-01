@@ -1,19 +1,23 @@
 # Book API
 
-Et lokalt biblioteks-API med Javalin 7.3.0, Hibernate/JPA 6.2.4.Final og PostgreSQL. Package-struktur og Javalin-initialisering følger [hotel_api_2026](https://github.com/jonbertelsen/hotel_api_2026). JSON-formatet følger `db.json` i [bookdemo, branchen router](https://github.com/jonbertelsen/bookdemo/tree/router).
+Et lokalt biblioteks-API med Javalin 7.3.0, Hibernate/JPA 7.2.3.Final og PostgreSQL. Package-struktur og Javalin-initialisering følger [hotel_api_2026](https://github.com/jonbertelsen/hotel_api_2026). JSON-formatet følger `db.json` i [bookdemo, branchen router](https://github.com/jonbertelsen/bookdemo/tree/router).
 
 ## Start
 
-Brug Java 25 og Maven. PostgreSQL skal køre på `localhost:5432`, og databasen `library` skal eksistere. Brugernavn og adgangskode er begge `postgres`; forbindelsen konfigureres i `app.config.HibernateConfig`.
+Brug den seneste opdatering af JDK 25 og Maven 3.9 eller nyere. Vælg JDK 25 som både Project SDK og Maven runner JRE i IntelliJ; Maven kompilerer med `--release 25` og eksplicit Lombok annotation processing.
 
-Kør `app.Main` i IntelliJ, eller byg og start fra terminalen:
+Opsætningen følger [kursets JPA-guide](https://3sem.kursusmaterialer.dk/toolbox/java/orm/jpa-setup/) med Java 25. Kopiér `src/main/resources/config.properties.example` til `src/main/resources/config.properties`, og tilpas databaseværdierne. Den lokale fil ignoreres af Git. PostgreSQL skal køre på `localhost:5432`, og databasen `library` skal eksistere. Eksemplet bruger `postgres` som både brugernavn og adgangskode.
+
+Ved deployment sættes `DEPLOYED` samt `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` og `CONNECTION_STR` (fx `jdbc:postgresql://db:5432/`). Forbindelsesstrengen skal slutte med `/`, da databasenavnet tilføjes. `EntityRegistry` registrerer entiteter, `HibernateBaseProperties` definerer HikariCP-puljen, og `HibernateEmfBuilder` bygger fabrikken. `HibernateConfig` vælger lokale eller deployed indstillinger. Projektet beholder `hbm2ddl.auto=update`, så eksisterende data bevares.
+
+Kør `app.Main` i IntelliJ, eller byg og start lokalt fra terminalen (klasse-stien medtager de lokale properties i `target/classes`):
 
 ```sh
 mvn package
-java -jar target/app.jar
+java -cp target/classes:target/app.jar app.Main
 ```
 
-API'et lytter kun på localhost: `http://localhost:7070/api/v1`. Routeoversigten findes på `http://localhost:7070/api/v1/routes`.
+Ved lokal start lytter API'et kun på localhost: `http://localhost:7070/api/v1`. Routeoversigten findes på `http://localhost:7070/api/v1/routes`.
 
 Hibernate opretter tabellerne `book`, `member`, `loan`, `role` og `member_role`. `hbm2ddl.auto=update` bevarer data mellem genstarter. Ved første opstart importeres hele den oprindelige `db.json` fra `src/main/resources`, hvis alle tre tabeller er tomme. Seed-data indeholder allerede ét aktivt lån på bog `1`.
 
@@ -140,3 +144,43 @@ mvn test -Dlibrary.integration=true
 ```
 
 De otte integrationstests kræver den lokale `library`-database. De starter en server på en ledig port og kontrollerer JSON-format, CRUD, lån/aflevering, dobbeltudlån, validering, CORS, login, bcrypt og JWT-adgang. Fire selvstændige JWT-tests kontrollerer claims, udløb og signatur uden database. Testoprettede poster slettes igen. Almindelig `mvn test` springer databaseintegrationstestene over.
+
+
+## Docker Hub og GitHub Actions
+
+Pipeline i `.github/workflows/workflow.yml` følger [Actions og Docker Hub](https://3sem.kursusmaterialer.dk/toolbox/deployment-pipeline/actions-dockerhub/) med Java 25 og opdaterede actions. Push til `main` eller `hibernate` bygger og tester Maven-projektet og publicerer `<dockerhub-brugernavn>/bookapi:latest` samt et tag med commit-SHA. Pull requests til `main` bygger og tester også Docker-imaget, men publicerer det ikke. Workflowet kan også startes manuelt; kun `main` og `hibernate` publicerer.
+
+Opret Docker Hub-repositoriet `bookapi`, og tilføj følgende repository secrets under GitHub → Settings → Secrets and variables → Actions:
+
+- `DOCKERHUB_USERNAME`: dit Docker Hub-brugernavn.
+- `DOCKERHUB_TOKEN`: en Docker Hub access token med skriveadgang til repositoriet.
+
+Actions bruger den seneste tilgængelige Temurin 25-opdatering. Docker bruger `eclipse-temurin:25-jre-noble`, som hentes på ny ved pipeline-builds. `target/app.jar` indeholder ikke den lokale `config.properties`; databasecredentials tilføjes ved runtime. Containeren kører som en bruger uden root-rettigheder og lytter på `0.0.0.0:7070`. Lokal IntelliJ-start lytter stadig på localhost.
+
+Opret en fil `deployment.env` på serveren med de faktiske værdier (filen ignoreres af Git):
+
+```dotenv
+DEPLOYED=true
+DB_NAME=library
+CONNECTION_STR=jdbc:postgresql://db:5432/
+DB_USERNAME=postgres
+DB_PASSWORD=<database-password>
+JWT_SECRET=<tilfaeldig-hemmelighed-paa-mindst-32-tegn>
+```
+
+Databasen skal eksistere, og `db` skal kunne nås fra containerens Docker-netværk. Tilpas værtsnavnet og netværket til serverens PostgreSQL-opsætning. Runtime-værdierne skal ikke indgå i GitHub-buildet.
+
+Når pipeline har publiceret imaget, kan det køres på serverens eksisterende Docker-netværk:
+
+```sh
+docker pull YOUR_DOCKERHUB_USERNAME/bookapi:latest
+docker run -d --name bookapi --restart unless-stopped \
+  --network YOUR_DOCKER_NETWORK \
+  --env-file deployment.env \
+  -p 127.0.0.1:7070:7070 \
+  YOUR_DOCKERHUB_USERNAME/bookapi:latest
+```
+
+Caddy på værten kan videresende til `127.0.0.1:7070`; Caddy i samme Docker-netværk kan videresende til `bookapi:7070`. API-præfikset er `/api/v1`. Workflowet publicerer Docker-imaget; opsætning af server, Caddy og automatisk udskiftning af kørende containere er efterfølgende trin i kursets pipeline.
+
+CI kører de fire selvstændige JWT-tests. De otte databaseintegrationstests er fortsat opt-in via `-Dlibrary.integration=true` og kræver PostgreSQL. To af dem forventer aktuelt offentlig skriveadgang til admin-beskyttede routes og fejler med 401.

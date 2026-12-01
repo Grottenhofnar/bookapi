@@ -10,7 +10,7 @@ public class BookController implements IController<BookDTO, String> {
     private final BookDAO dao;
 
     public BookController() {
-        dao = BookDAO.getInstance(HibernateConfig.getEntityManagerFactory("library"));
+        dao = BookDAO.getInstance(HibernateConfig.getEntityManagerFactory());
     }
 
     @Override

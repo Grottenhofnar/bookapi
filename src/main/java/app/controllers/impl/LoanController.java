@@ -10,7 +10,7 @@ public class LoanController implements IController<LoanDTO, String> {
     private final LoanDAO dao;
 
     public LoanController() {
-        dao = LoanDAO.getInstance(HibernateConfig.getEntityManagerFactory("library"));
+        dao = LoanDAO.getInstance(HibernateConfig.getEntityManagerFactory());
     }
 
     @Override

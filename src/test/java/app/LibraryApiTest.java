@@ -23,7 +23,7 @@ class LibraryApiTest {
 
     @BeforeAll
     static void start() {
-        Populate.populate(HibernateConfig.getEntityManagerFactory("library"));
+        Populate.populate(HibernateConfig.getEntityManagerFactory());
         app = ApplicationConfig.startServer(0);
         base = "http://localhost:" + app.port() + "/api/v1";
     }
@@ -147,12 +147,12 @@ class LibraryApiTest {
                     .post(base + "/auth/login").then().statusCode(200).extract().path("token");
             given().header("Authorization", "Bearer " + token).get(base + "/auth/me")
                     .then().statusCode(200).body("id", equalTo(id));
-            try (var em = HibernateConfig.getEntityManagerFactory("library").createEntityManager()) {
+            try (var em = HibernateConfig.getEntityManagerFactory().createEntityManager()) {
                 var member = em.find(Member.class, id);
                 Assertions.assertTrue(member.getPasswordHash().startsWith("$2a$12$"));
                 Assertions.assertTrue(member.verifyPassword("1234"));
                 String hash = member.getPasswordHash();
-                SecurityConfig.initializeMembers(HibernateConfig.getEntityManagerFactory("library"));
+                SecurityConfig.initializeMembers(HibernateConfig.getEntityManagerFactory());
                 em.refresh(member);
                 Assertions.assertEquals(hash, member.getPasswordHash(), "Restart must preserve password hashes");
             }
@@ -190,7 +190,7 @@ class LibraryApiTest {
             String originalToken = given().contentType("application/json")
                     .body(Map.of("username", id, "password", "1234"))
                     .post(base + "/auth/login").then().statusCode(200).extract().path("token");
-            var emf = HibernateConfig.getEntityManagerFactory("library");
+            var emf = HibernateConfig.getEntityManagerFactory();
             try (var em = emf.createEntityManager()) {
                 em.getTransaction().begin();
                 var member = em.find(Member.class, id);

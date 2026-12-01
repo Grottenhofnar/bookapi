@@ -10,7 +10,7 @@ public class MemberController implements IController<MemberDTO, String> {
     private final MemberDAO dao;
 
     public MemberController() {
-        dao = MemberDAO.getInstance(HibernateConfig.getEntityManagerFactory("library"));
+        dao = MemberDAO.getInstance(HibernateConfig.getEntityManagerFactory());
     }
 
     @Override

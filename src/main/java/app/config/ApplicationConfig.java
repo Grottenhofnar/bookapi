@@ -32,17 +32,24 @@ public class ApplicationConfig {
                 ctx.status(400).json(new Message(400, "Invalid request: " + ex.getErrors())));
         config.routes.exception(Exception.class, exceptionController::exceptionHandler);
         config.bundledPlugins.enableRouteOverview("/routes");
-        config.bundledPlugins.enableCors(cors -> cors.addRule(rule -> {
-            rule.allowHost("http://localhost:5173", "http://127.0.0.1:5173");
-        }));
+        config.bundledPlugins.enableCors(cors ->
+                cors.addRule(rule -> {
+                    rule.allowHost(
+                            "http://localhost:5173",
+                            "https://library.showcode.dk"
+                    );
+                })
+        );
+        config.bundledPlugins.enableHttpAllowedMethodsOnRoutes();
     }
 
     public static Javalin startServer(int port) {
-        SecurityConfig.initializeMembers(HibernateConfig.getEntityManagerFactory("library"));
+        SecurityConfig.initializeMembers(HibernateConfig.getEntityManagerFactory());
         securityController = new SecurityController();
         routes = new Routes(securityController);
         var app = Javalin.create(ApplicationConfig::configuration);
-        app.start("localhost", port);
+        String host = System.getenv("DEPLOYED") != null ? "0.0.0.0" : "localhost";
+        app.start(host, port);
         return app;
     }
 

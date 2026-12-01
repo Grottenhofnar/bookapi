@@ -14,7 +14,7 @@ import io.javalin.http.Context;
 import java.nio.charset.StandardCharsets;
 
 public class SecurityController implements ISecurityController {
-    private final ISecurityDAO dao = new SecurityDAO(HibernateConfig.getEntityManagerFactory("library"));
+    private final ISecurityDAO dao = new SecurityDAO(HibernateConfig.getEntityManagerFactory());
     private final TokenService tokens = new TokenService();
 
     @Override
