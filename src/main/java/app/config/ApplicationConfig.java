@@ -36,7 +36,7 @@ public class ApplicationConfig {
                 cors.addRule(rule -> {
                     rule.allowHost(
                             "http://localhost:5173",
-                            "https://library.showcode.dk"
+                            "https://library.etcstudio.dk"
                     );
                 })
         );
